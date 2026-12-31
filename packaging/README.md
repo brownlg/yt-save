@@ -1,0 +1,48 @@
+# Building standalone releases
+
+Run from the project root on an Apple Silicon Mac with Xcode command-line tools,
+a recent stable Rust toolchain managed by rustup, pkg-config, zstd, curl, tar,
+zip and shasum. On a Homebrew system, `brew install pkgconf zstd` supplies
+the two additional build utilities. No Python packaging tools are required.
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-gnullvm
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+bash packaging/build.sh
+```
+
+The script downloads checksum-pinned FFmpeg, x264 and LLVM-MinGW archives,
+using local FFmpeg and x264 archives in `upstream/` when present. Rust
+dependencies are locked by Cargo.lock. Media builds use the platform TLS
+implementation. The build embeds a compressed, platform-specific FFmpeg
+executable and notices. Only a temporary copy of FFmpeg runs at execution time.
+
+Use a fresh `YT_SAVE_WORK` directory when changing codec options, toolchains
+or pinned sources. The default is `target/standalone`. To repackage after
+Rust-only changes with the same media builds, use
+`bash packaging/build.sh --reuse-media`. Set `JOBS` to control make parallelism.
+Build paths without spaces are recommended for upstream configure scripts.
+
+## Test the packages
+
+```sh
+export YT_SAVE_BUNDLE="${YT_SAVE_WORK:-$PWD/target/standalone}/aarch64-apple-darwin/payload"
+cargo test --locked --features standalone -- --include-ignored
+env PATH=/usr/bin:/bin dist/yt-save-macos-arm64 --check
+(cd dist && shasum -a 256 -c *.sha256)
+```
+
+The additional tests use localhost and the synthetic three-second fixture.
+They exercise HTTP downloads, segmented audio and video, clipping, corrupt
+responses and MP4 verification. No YouTube media is needed. Test the Intel build
+on Intel or under Rosetta and the Windows file on Windows with `--check`.
+
+## Artifacts
+
+Each CLI must be at most 5,000,000 bytes after packaging. The release workflow
+builds and verifies the binaries, checks the Windows package on a Windows runner
+and creates a draft on version tags. Review the draft and include
+`yt-save-sources.zip` with its corresponding binaries. Mac signatures are ad hoc.
+If signing or notarizing separately, regenerate hashes and recheck file sizes.

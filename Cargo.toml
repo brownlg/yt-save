@@ -1,0 +1,27 @@
+[package]
+name = "yt-save"
+version = "0.3.0"
+edition = "2024"
+license = "MIT"
+description = "Save an authorized YouTube video or clip with a native Rust CLI."
+readme = "README.md"
+exclude = ["/dist", "/fallback-0.2.0", "/upstream"]
+
+[features]
+standalone = ["dep:ruzstd"]
+
+[dependencies]
+ruzstd = { version = "0.8", optional = true }
+tempfile = { version = "3", default-features = false }
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
+serde_json = "1"
+sabr = "0.1.0"
+prost = "0.14"
+base64 = "0.23"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+strip = true
+panic = "abort"
+codegen-units = 1

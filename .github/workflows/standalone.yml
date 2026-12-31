@@ -1,0 +1,81 @@
+name: Standalone CLI
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare build tools
+        run: |
+          command -v pkg-config || brew install pkgconf
+          command -v zstd || brew install zstd
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-gnullvm
+      - name: Check source
+        run: |
+          cargo fmt --check
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Package all three targets
+        run: |
+          bash packaging/build.sh
+      - name: Test Apple Silicon package and offline media pipeline
+        env:
+          YT_SAVE_BUNDLE: ${{ github.workspace }}/target/standalone/aarch64-apple-darwin/payload
+        run: |
+          cargo clippy --locked --features standalone --all-targets -- -D warnings
+          cargo test --locked --features standalone -- --include-ignored
+          env PATH=/usr/bin:/bin dist/yt-save-macos-arm64 --check
+          cd dist
+          shasum -a 256 -c *.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yt-save
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: yt-save
+      - name: Run the Windows executable with only system tools available
+        shell: pwsh
+        run: |
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          .\yt-save-windows-x64.exe --check
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled tools failed the offline test' }
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: yt-save
+          path: dist
+      - name: Create a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+            --title "yt-save $GITHUB_REF_NAME" --generate-notes dist/*
