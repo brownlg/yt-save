@@ -9,6 +9,11 @@ fn options(args: &[&str]) -> Result<Download, String> {
 
 #[test]
 fn recognizes_video_links() {
+    assert_eq!(
+        youtube::video_id(&format!("[{URL}]({URL})")),
+        Some("Test_ID-123")
+    );
+    assert_eq!(youtube::video_id(&format!("[other]({URL})")), None);
     for url in [
         CANONICAL,
         URL,

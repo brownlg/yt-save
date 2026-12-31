@@ -1,8 +1,10 @@
 mod mp4;
+mod prompt;
 mod youtube;
 
 use std::env;
 use std::fs;
+use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::process::ExitCode;
 mod media;
@@ -12,6 +14,7 @@ type ResultBox<T> = Result<T, Box<dyn std::error::Error>>;
 const HELP: &str = "yt-save — save one authorized YouTube video
 
 Usage:
+  yt-save              Paste a link once and choose a whole video or a clip
   yt-save --authorized [--output DIR] [--max-height PIXELS] [--start MM:SS --end MM:SS] URL
   yt-save --info URL
   yt-save --check
@@ -221,7 +224,7 @@ fn describe(v: &youtube::Video) {
 fn run() -> ResultBox<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
-        [] => println!("{HELP}"),
+        [] if !std::io::stdin().is_terminal() => println!("{HELP}"),
         [flag] if flag == "--help" || flag == "-h" => println!("{HELP}"),
         [flag] if flag == "--version" || flag == "-V" => {
             println!("yt-save {}", env!("CARGO_PKG_VERSION"))
@@ -237,7 +240,16 @@ fn run() -> ResultBox<()> {
             describe(&network::inspect(&network::agent(), id, None)?);
         }
         _ => {
-            let job = parse(args)?;
+            let job = if args.is_empty() {
+                let Some(job) = prompt::interactive()? else {
+                    println!("Cancelled. No download started.");
+                    return Ok(());
+                };
+                job
+            } else {
+                parse(args)?
+            };
+            println!("Checking available streams…");
             let agent = network::agent();
             let video = network::inspect(&agent, &job.id, job.max_height)?;
             describe(&video);
@@ -248,13 +260,19 @@ fn run() -> ResultBox<()> {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    let status = match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("Error: {e}");
             ExitCode::FAILURE
         }
+    };
+    #[cfg(windows)]
+    if env::args_os().len() == 1 && std::io::stdin().is_terminal() {
+        println!("Press Enter to close.");
+        let _ = std::io::stdin().read_line(&mut String::new());
     }
+    status
 }
 
 #[cfg(test)]

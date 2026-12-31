@@ -46,3 +46,19 @@ builds and verifies the binaries, checks the Windows package on a Windows runner
 and creates a draft on version tags. Review the draft and include
 `yt-save-sources.zip` with its corresponding binaries. Mac signatures are ad hoc.
 If signing or notarizing separately, regenerate hashes and recheck file sizes.
+
+## Publish a release
+
+Update the version in Cargo.toml, Cargo.lock and both root launchers.
+Commit the changes, run the tests and push the branch. For a **draft**,
+push a normal tag that matches the version, such as `v0.3.1`. Review it under
+GitHub Releases and click **Publish release** when ready.
+
+For **immediate publication after the package tests pass**, use an annotated
+tag with the exact subject `Publish yt-save vX.Y.Z` instead of a normal tag.
+The workflow checks the version, stages the assets, then publishes that draft
+as the latest release. Never reuse an existing release tag.
+
+After publication, verify the README download links while signed out. In a
+fresh clone run `./yt-save --check` on macOS and `.\yt-save.cmd --check` on Windows.
+The launchers must fetch the release files without a build toolchain.

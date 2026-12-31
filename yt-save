@@ -1,0 +1,38 @@
+#!/bin/bash
+# Launcher for a source checkout. The downloaded CLI also runs on its own.
+set -euo pipefail
+version=v0.3.1
+case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) name=yt-save-macos-arm64 ;;
+    Darwin-x86_64) name=yt-save-macos-x64 ;;
+    *) echo "Use this launcher on macOS. On Windows run yt-save.cmd." >&2; exit 1 ;;
+esac
+root=$(cd "$(dirname "$0")" && pwd)
+dir="$root/dist/$version"
+base="https://github.com/brownlg/yt-save/releases/download/$version"
+verify() {
+    local expected actual
+    read -r expected _ < "$1/$name.sha256" || return 1
+    actual=$(shasum -a 256 "$1/$name") || return 1
+    [[ $expected == "${actual%% *}" ]]
+}
+if [[ ! -f "$dir/$name" || ! -f "$dir/$name.sha256" ]]; then
+    echo "Getting yt-save $version from GitHub…"
+    mkdir -p "$dir"
+    tmp=$(mktemp -d "$dir/.fetch.XXXXXXXX")
+    trap 'rm -f "$tmp/$name" "$tmp/$name.sha256"; rmdir "$tmp"' EXIT
+    for file in "$name" "$name.sha256"; do
+        curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --connect-timeout 15 \
+            "$base/$file" -o "$tmp/$file" || {
+                echo "Download failed. Check your connection or visit https://github.com/brownlg/yt-save/releases" >&2
+                exit 1
+            }
+    done
+    verify "$tmp" || { echo "Checksum failed. Stopping." >&2; exit 1; }
+    chmod 755 "$tmp/$name"
+    mv "$tmp/$name.sha256" "$tmp/$name" "$dir/"
+    rmdir "$tmp"
+    trap - EXIT
+fi
+verify "$dir" || { echo "Checksum failed. Get a fresh copy from GitHub Releases." >&2; exit 1; }
+exec "$dir/$name" "$@"

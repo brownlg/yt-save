@@ -1,5 +1,13 @@
 // Only the ID goes to the downloader. Discard tracking, timestamps and playlist IDs.
 pub fn video_id(url: &str) -> Option<&str> {
+    // Some chat apps copy a plain link as [link](link). Avoid ambiguous labels.
+    let url = url.trim();
+    let url = if let Some(markdown) = url.strip_prefix('[') {
+        let (label, target) = markdown.strip_suffix(')')?.split_once("](")?;
+        (label == target).then_some(target)?
+    } else {
+        url
+    };
     let (host, rest) = url.strip_prefix("https://")?.split_once('/')?;
     let rest = rest.split('#').next()?;
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
