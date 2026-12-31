@@ -22,3 +22,16 @@ jobs:
       - run: cargo +stable test --locked
       - run: cargo +stable build --release --locked
       - run: cargo +stable run --release --locked -- --help
+      - name: Test Windows checkout launcher before packaging
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (.\target\release\yt-save.exe --version).Split(' ')[1]
+          $dir = "dist/v$version"
+          New-Item -ItemType Directory -Force $dir
+          $file = "$dir/yt-save-windows-x64.exe"
+          Copy-Item target/release/yt-save.exe $file
+          $hash = [Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($file))
+          [IO.File]::WriteAllText("$file.sha256", [Convert]::ToHexString($hash) + "  yt-save-windows-x64.exe")
+          .\yt-save.cmd --version
+          if ($LASTEXITCODE -ne 0) { throw 'Windows launcher failed' }

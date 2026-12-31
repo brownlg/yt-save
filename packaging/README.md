@@ -51,7 +51,7 @@ If signing or notarizing separately, regenerate hashes and recheck file sizes.
 
 Update the version in Cargo.toml, Cargo.lock and both root launchers.
 Commit the changes, run the tests and push the branch. For a **draft**,
-push a normal tag that matches the version, such as `v0.3.1`. Review it under
+push a normal tag that matches the version, such as `v0.3.2`. Review it under
 GitHub Releases and click **Publish release** when ready.
 
 For **immediate publication after the package tests pass**, use an annotated

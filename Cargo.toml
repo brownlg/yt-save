@@ -1,6 +1,6 @@
 [package]
 name = "yt-save"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2024"
 license = "MIT"
 description = "Save an authorized YouTube video or clip with a native Rust CLI."

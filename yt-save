@@ -1,7 +1,7 @@
 #!/bin/bash
 # Launcher for a source checkout. The downloaded CLI also runs on its own.
 set -euo pipefail
-version=v0.3.1
+version=v0.3.2
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) name=yt-save-macos-arm64 ;;
     Darwin-x86_64) name=yt-save-macos-x64 ;;
