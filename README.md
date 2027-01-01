@@ -38,6 +38,20 @@ cd ~/Downloads && chmod +x yt-save-macos-x64 && ./yt-save-macos-x64
 ```
 </details>
 
+**If macOS says “Not Opened” and Apple could not verify the file**, click **Done**.
+These Mac builds are ad hoc signed and haven’t been notarized by Apple.
+
+1. Check that you downloaded the file from [this project's releases](https://github.com/brownlg/yt-save/releases/latest).
+   To compare its SHA-256 with the release, type `shasum -a 256` followed by a space in Terminal,
+   drag the downloaded file into Terminal and press Enter. Stop if the values differ.
+2. Only if you trust the release, open **System Settings → Privacy & Security**.
+   Scroll down to **Security**, find the exact yt-save filename and choose **Open Anyway**.
+   Confirm when prompted. This approves that file only.
+3. If the terminal prompt doesn't appear, run the same Mac command above again.
+
+If macOS reports malware or a damaged file, stop. [Apple's guide to Mac security alerts](https://support.apple.com/en-us/102445)
+explains the different warnings.
+
 ### Windows
 
 [Download for Windows 10 or 11 (x64)](https://github.com/brownlg/yt-save/releases/latest/download/yt-save-windows-x64.exe).
