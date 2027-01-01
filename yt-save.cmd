@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "version=v0.3.5"
+set "version=v0.3.6"
 set "dir=%~dp0dist\%version%"
 set "name=yt-save-windows-x64.exe"
 set "base=https://github.com/brownlg/yt-save/releases/download/%version%"

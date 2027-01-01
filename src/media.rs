@@ -127,10 +127,49 @@ impl Tools {
         } else {
             cmd.args(["-c", "copy"]);
             if playlist_start.is_some() {
-                // Without the parser FFmpeg identifies keyframes at mux time.
+                // Keep all packets until we can identify keyframes in MP4.
                 cmd.arg("-copyinkf");
             }
         }
+        if playlist_start.is_some() && clip.is_none() {
+            // +noparse preserves the TS timestamps but loses the sync sample
+            // index. Re-read the framed MP4 packets to recover it losslessly.
+            let staged = tempfile::NamedTempFile::new_in(self.dir.path())?;
+            Self::finish(cmd, staged.path())?;
+            return self.reindex(staged.path(), output);
+        }
+        Self::finish(cmd, output)
+    }
+
+    fn reindex(&self, input: &Path, output: &Path) -> ResultBox<()> {
+        let mut cmd = Command::new(&self.ffmpeg);
+        cmd.args([
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-y",
+            "-protocol_whitelist",
+            "file",
+            "-f",
+            "mov",
+            "-i",
+        ])
+        .arg(input)
+        .args([
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0",
+            "-c",
+            "copy",
+            "-movflags",
+            "+faststart",
+        ]);
+        Self::finish(cmd, output)
+    }
+
+    fn finish(mut cmd: Command, output: &Path) -> ResultBox<()> {
         // FFmpeg diagnostics can contain temporary signed URLs.
         let status = cmd
             .args(["-map_metadata", "-1", "-f", "mp4"])
@@ -160,4 +199,25 @@ impl Tools {
         println!("Offline check passed. One-second MP4 with video and audio.");
         Ok(())
     }
+}
+
+#[cfg(all(test, feature = "standalone"))]
+#[test]
+fn rebuilds_missing_sync_sample_index() -> ResultBox<()> {
+    let tools = Tools::new()?;
+    let input = tools.dir.path().join("unindexed.mp4");
+    let output = tools.dir.path().join("indexed.mp4");
+    let mut data = include_bytes!("../fixtures/test.mp4").to_vec();
+    let index = data.windows(4).position(|s| s == b"stss").unwrap();
+    data[index..index + 4].copy_from_slice(b"free");
+    fs::write(&input, data)?;
+    tools.reindex(&input, &output)?;
+    let result = fs::read(output)?;
+    // The fixture has a single keyframe at sample 1.
+    assert!(
+        result
+            .windows(16)
+            .any(|s| s == b"stss\0\0\0\0\0\0\0\x01\0\0\0\x01")
+    );
+    Ok(())
 }
