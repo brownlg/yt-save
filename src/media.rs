@@ -60,10 +60,23 @@ impl Tools {
         clip: Option<&Range<u32>>,
         output: &Path,
     ) -> ResultBox<()> {
+        self.render_tracks(video, audio, clip, output, None)
+    }
+
+    pub fn render_tracks(
+        &self,
+        video: &Path,
+        audio: Option<&Path>,
+        clip: Option<&Range<u32>>,
+        output: &Path,
+        playlist_start: Option<f64>,
+    ) -> ResultBox<()> {
         let mut cmd = Command::new(&self.ffmpeg);
         cmd.args(["-nostdin", "-v", "error", "-xerror", "-y"]);
         for input in [Some(video), audio].into_iter().flatten() {
-            if let Some(span) = clip {
+            if let Some(span) = clip
+                && playlist_start.is_none()
+            {
                 cmd.arg("-ss").arg(span.start.to_string());
             }
             if input
@@ -82,7 +95,12 @@ impl Tools {
             } else {
                 cmd.args(["-protocol_whitelist", "file"]);
             }
-            cmd.args(["-f", "mov", "-i"]).arg(input);
+            let format = if playlist_start.is_some() {
+                if input == video { "mpegts" } else { "aac" }
+            } else {
+                "mov"
+            };
+            cmd.args(["-f", format, "-i"]).arg(input);
         }
         cmd.args([
             "-map",
@@ -91,6 +109,10 @@ impl Tools {
             if audio.is_some() { "1:a:0" } else { "0:a:0" },
         ]);
         if let Some(span) = clip {
+            if let Some(start) = playlist_start {
+                cmd.arg("-ss")
+                    .arg(format!("{:.6}", f64::from(span.start) - start));
+            }
             cmd.arg("-t")
                 .arg((span.end - span.start).to_string())
                 .args([

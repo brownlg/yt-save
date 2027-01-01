@@ -1,3 +1,4 @@
+mod hls;
 mod mp4;
 mod prompt;
 mod youtube;
@@ -172,6 +173,12 @@ impl Download {
         let a = tools.dir.path().join("audio.m4a");
         use youtube::Source;
         match &video.source {
+            Source::Playlist { video, audio } => {
+                let v = v.with_extension("ts");
+                let a = a.with_extension("aac");
+                let base = hls::download(agent, [video, audio], [&v, &a], self.clip.as_ref())?;
+                tools.render_tracks(&v, Some(&a), self.clip.as_ref(), &output, Some(base))?;
+            }
             Source::Direct { video, audio } if self.clip.is_some() => {
                 tools.render(
                     video.as_str().as_ref(),
@@ -225,6 +232,7 @@ impl Download {
 
 fn describe(v: &youtube::Video) {
     let kind = match v.source {
+        youtube::Source::Playlist { .. } => "HLS",
         youtube::Source::Direct { .. } => "direct",
         youtube::Source::Segmented { .. } => "segmented (experimental)",
     };

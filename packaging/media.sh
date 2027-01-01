@@ -40,7 +40,7 @@ export PKG_CONFIG_PATH=""
     --disable-doc --disable-debug --disable-ffplay --disable-ffprobe --disable-avdevice --disable-everything \
     --enable-small --enable-gpl --enable-libx264 --enable-network \
     --enable-protocol=file,pipe,http,https,tcp,tls,httpproxy \
-    --enable-demuxer=mov \
+    --enable-demuxer=mov,mpegts,aac \
     --enable-muxer=mp4,ipod \
     --enable-parser=h264,aac \
     --enable-decoder=h264,aac \

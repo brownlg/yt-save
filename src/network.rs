@@ -37,7 +37,7 @@ pub fn agent() -> Agent {
 }
 
 // yt-save never includes temporary media URLs or visitor identifiers in diagnostics.
-fn http_error(e: ureq::Error) -> String {
+pub fn http_error(e: ureq::Error) -> String {
     match e {
         ureq::Error::StatusCode(code) => format!("Server refused the request (HTTP {code})."),
         _ => "Connection failed. Check the network and system TLS certificates.".into(),
@@ -97,6 +97,15 @@ pub fn inspect(agent: &Agent, id: &str, cap: Option<u32>) -> ResultBox<Video> {
     if tracks.seconds != page_video.seconds {
         return Err("Player and watch page disagree on the video duration.".into());
     }
+    if let Some(url) = p["streamingData"]["hlsManifestUrl"].as_str()
+        && let Some((height, source)) = crate::hls::resolve(agent, url, cap.unwrap_or(u32::MAX))?
+    {
+        return Ok(Video {
+            height,
+            source,
+            ..page_video
+        });
+    }
     Ok(Video {
         title: page_video.title,
         ..tracks
@@ -153,7 +162,8 @@ pub fn direct(agent: &Agent, url: &str, dest: &Path) -> ResultBox<()> {
     let mut progress = Instant::now();
     loop {
         let end = offset.saturating_add(RANGE_SIZE - 1);
-        let mut r = media_request(agent, &mut endpoint, &format!("bytes={offset}-{end}"))?;
+        let mut r = media_request(agent, &mut endpoint, &format!("bytes={offset}-{end}"))
+            .map_err(|e| format!("{e} Received {offset} bytes."))?;
         let expected = if r.status() == 206 {
             let (length, size) = r
                 .headers()

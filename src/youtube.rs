@@ -50,6 +50,10 @@ pub struct Video {
 }
 
 pub enum Source {
+    Playlist {
+        video: String,
+        audio: String,
+    },
     Direct {
         video: String,
         audio: Option<String>,

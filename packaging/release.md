@@ -1,7 +1,8 @@
-**v0.3.3 fixes a download failure on watch pages that only listed segmented streams.**
-The CLI now checks for direct MP4 tracks in the same anonymous session, downloads
-video and audio concurrently and checks each byte range. It also handles segmented
-timestamps reported in ticks. YouTube can still decline individual streams.
+**v0.3.4 fixes a download failure on watch pages that only listed segmented streams.**
+The CLI can use a recorded HLS playlist to download matching video and audio
+segments. For clips, it fetches just the overlapping segments and trims them
+to the requested times. Direct MP4 transfers now check each byte range.
+YouTube can still decline individual streams.
 
 **Download one file** from Assets. No Git, Rust or Python installation required.
 If upgrading, replace the older executable. Checkouts can use `git pull --ff-only`
