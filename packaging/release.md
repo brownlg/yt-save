@@ -1,4 +1,11 @@
+**v0.3.3 fixes a download failure on watch pages that only listed segmented streams.**
+The CLI now checks for direct MP4 tracks in the same anonymous session, downloads
+video and audio concurrently and checks each byte range. It also handles segmented
+timestamps reported in ticks. YouTube can still decline individual streams.
+
 **Download one file** from Assets. No Git, Rust or Python installation required.
+If upgrading, replace the older executable. Checkouts can use `git pull --ff-only`
+and run the launcher again.
 
 - **Apple Silicon Mac** — Save `yt-save-macos-arm64` in Downloads and run the Terminal command below.
 - **Intel Mac** — Use `yt-save-macos-x64` in place of `yt-save-macos-arm64`.

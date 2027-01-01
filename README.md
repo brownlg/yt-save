@@ -91,7 +91,7 @@ After that, just run `./yt-save` or `.\yt-save.cmd`. [Follow the prompts above](
 
 - **No such file or directory** — If you cloned the project, use the launcher above. If you downloaded a file, check that the name and Downloads folder match the command. GitHub's **Source code** ZIP contains source, not a built executable.
 - **The OS warns about the file** — The Mac builds have ad hoc signatures and are not notarized. Windows builds are unsigned. Check the [release files and SHA-256 checksums](https://github.com/brownlg/yt-save/releases/latest) and only run software you trust.
-- **The server refused playback** — Public metadata can be readable even when playback fails. Segmented playback is experimental. The CLI supports recorded H.264/AAC MP4 streams. Login, live, protected and some browser-only streams are unsupported.
+- **The server refused playback** — If you have v0.3.2, replace it with the [latest release](https://github.com/brownlg/yt-save/releases/latest). Starting with v0.3.3, the CLI checks the player for direct MP4 tracks when the watch page lists only segmented streams. This uses the page's anonymous visitor ID, never your browser cookies. YouTube can still decline playback. Segmented playback is experimental. Login, live and protected streams are unsupported.
 - **A short clip takes a long time** — Some streams must be read from the beginning through the clip's end. Allow disk space for temporary tracks. Full videos are remuxed and clips are re-encoded.
 
 ## Optional flags for scripts

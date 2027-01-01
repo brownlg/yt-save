@@ -181,9 +181,22 @@ impl Download {
                 )?;
             }
             Source::Direct { video, audio } => {
-                network::direct(agent, video, &v)?;
                 if let Some(url) = audio {
-                    network::direct(agent, url, &a)?;
+                    std::thread::scope(|scope| -> ResultBox<()> {
+                        let sound = scope.spawn(|| {
+                            network::direct(agent, url, &a)
+                                .map_err(|e| format!("Audio transfer failed. {e}"))
+                        });
+                        let picture = network::direct(agent, video, &v)
+                            .map_err(|e| format!("Video transfer failed. {e}"));
+                        let audio_result =
+                            sound.join().map_err(|_| "Audio transfer interrupted.")?;
+                        picture?;
+                        audio_result?;
+                        Ok(())
+                    })?;
+                } else {
+                    network::direct(agent, video, &v)?;
                 }
                 tools.render(&v, audio.as_ref().map(|_| a.as_path()), None, &output)?;
             }

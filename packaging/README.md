@@ -39,6 +39,15 @@ They exercise HTTP downloads, segmented audio and video, clipping, corrupt
 responses and MP4 verification. No YouTube media is needed. Test the Intel build
 on Intel or under Rosetta and the Windows file on Windows with `--check`.
 
+### Live playback check before publication
+
+Keep a download fix in draft until the exact candidate executable has saved a
+complete authorized video. Test a fresh output directory, full download and a
+short clip. Confirm duration, resolution and both tracks with a media inspector,
+decode the entire file and play the beginning, middle and end with a real player.
+An offline test or successful metadata lookup alone cannot catch a media request
+failing with HTTP 403. Keep test videos and session data out of Git and release assets.
+
 ## Artifacts
 
 Each CLI must be at most 5,000,000 bytes after packaging. The release workflow
@@ -49,7 +58,7 @@ If signing or notarizing separately, regenerate hashes and recheck file sizes.
 
 ## Publish a release
 
-Update the version in Cargo.toml, Cargo.lock and both root launchers.
+Update the version in Cargo.toml, Cargo.lock, both root launchers and the release notes.
 Commit the changes, run the tests and push the branch. For a **draft**,
 push a normal tag that matches the version, such as `v0.3.2`. Review it under
 GitHub Releases and click **Publish release** when ready.

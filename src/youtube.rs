@@ -58,7 +58,7 @@ pub enum Source {
         url: String,
         formats: [FormatId; 2],
         config: Vec<u8>,
-        version: Option<String>,
+        client: Option<(i32, String)>,
     },
 }
 
@@ -122,8 +122,25 @@ pub fn parse_page(html: &str, id: &str, cap: Option<u32>) -> ResultBox<Video> {
                 .ok()
         })
         .ok_or("No player data. This page may require a browser or consent.")?;
+    let version = html
+        .split_once("\"INNERTUBE_CLIENT_VERSION\":\"")
+        .and_then(|(_, tail)| tail.split('"').next())
+        .filter(|s| s.len() < 64 && s.bytes().all(|b| b.is_ascii_digit() || b == b'.'))
+        .map(|v| (1, v));
+    parse_player(&p, id, cap, version)
+}
+
+pub fn parse_player(
+    p: &Value,
+    id: &str,
+    cap: Option<u32>,
+    client: Option<(i32, &str)>,
+) -> ResultBox<Video> {
     let details = &p["videoDetails"];
     let streams = &p["streamingData"];
+    if p["playabilityStatus"]["status"] == "LOGIN_REQUIRED" {
+        return Err("YouTube requires sign-in for playback. No media downloaded.".into());
+    }
     if p["playabilityStatus"]["status"] != "OK"
         || details["videoId"] != id
         || details["isLive"] == true
@@ -199,19 +216,17 @@ pub fn parse_page(html: &str, id: &str, cap: Option<u32>) -> ResultBox<Video> {
         let (h, v) = adaptive
             .filter_map(|f| Some((height(f)?, format_id(f)?)))
             .max_by_key(|s| s.0)?;
-        let a = audio.filter_map(format_id).next()?;
-        let version = html
-            .split_once("\"INNERTUBE_CLIENT_VERSION\":\"")
-            .and_then(|(_, tail)| tail.split('"').next())
-            .filter(|s| s.len() < 64 && s.bytes().all(|b| b.is_ascii_digit() || b == b'.'))
-            .map(str::to_owned);
+        let a = audio
+            .max_by_key(|f| f["bitrate"].as_u64())
+            .and_then(format_id)?;
+
         Some((
             h,
             Source::Segmented {
                 url,
                 formats: [v, a],
                 config,
-                version,
+                client: client.map(|(name, v)| (name, v.to_owned())),
             },
         ))
     };
@@ -222,4 +237,15 @@ pub fn parse_page(html: &str, id: &str, cap: Option<u32>) -> ResultBox<Video> {
         height,
         source,
     })
+}
+
+pub fn visitor_id(page: &str) -> Option<&str> {
+    let (_, tail) = page.split_once("\"VISITOR_DATA\":\"")?;
+    let (value, _) = tail.split_once('"')?;
+    (!value.is_empty()
+        && value.len() < 1024
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"=%-_".contains(&b)))
+    .then_some(value)
 }

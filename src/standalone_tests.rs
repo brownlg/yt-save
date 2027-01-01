@@ -152,10 +152,52 @@ fn segmented_download_and_clip() {
         url: serve(bytes, "POST "),
         formats: formats.clone(),
         config: vec![1],
-        version: None,
+        client: None,
     };
     let info = save(make(data.clone()), Some(1..2)).unwrap();
     assert!(info.audio && info.video && (info.seconds - 1.0).abs() < 0.1);
     data.pop();
     assert!(save(make(data), None).is_err());
+}
+
+#[test]
+#[ignore = "requires localhost sockets"]
+fn range_download_checks_each_chunk_and_rejects_changed_totals() {
+    for second in ["bytes 3-5/6", "bytes 3-5/7", "bytes 2-4/6"] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/media", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            for (start, range, body) in [(0, "bytes 0-2/6", "abc"), (3, second, "def")] {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let headers = BufReader::new(&socket)
+                    .lines()
+                    .map_while(Result::ok)
+                    .take_while(|s| !s.is_empty())
+                    .collect::<Vec<_>>();
+                assert!(headers.iter().any(|s| {
+                    s.to_ascii_lowercase()
+                        .starts_with(&format!("range: bytes={start}-"))
+                }));
+                write!(socket,"HTTP/1.1 206 Partial Content\r\nContent-Range: {range}\r\nContent-Length: 3\r\nConnection: close\r\n\r\n{body}").unwrap();
+            }
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("test");
+        let agent = ureq::Agent::config_builder()
+            .proxy(None)
+            .timeout_global(Some(Duration::from_secs(5)))
+            .build()
+            .new_agent();
+        let result = network::direct(&agent, &url, &path);
+        if second == "bytes 3-5/6" {
+            result.unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"abcdef");
+        } else {
+            assert!(result.is_err());
+        }
+        server.join().unwrap();
+    }
 }

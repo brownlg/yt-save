@@ -192,3 +192,40 @@ fn safe_filename_includes_id_and_clip() {
     assert!(!file.contains(['/', '\\', ':', '?']));
     assert!(file.ends_with("[Test_ID-123] [1s-3s].mp4"));
 }
+
+#[test]
+fn visitor_is_scoped_to_an_anonymous_watch_page() {
+    assert_eq!(
+        youtube::visitor_id(r#"{"VISITOR_DATA":"abc%3D_123-"}"#),
+        Some("abc%3D_123-")
+    );
+    for invalid in [
+        "",
+        r#"{"VISITOR_DATA":""}"#,
+        r#"{"VISITOR_DATA":"foo\r\nHost: bad"}"#,
+    ] {
+        assert_eq!(youtube::visitor_id(invalid), None);
+    }
+}
+
+#[test]
+fn supplemental_tracks_require_the_same_public_video() {
+    let mut player = json!({
+        "videoDetails":{"videoId":ID,"lengthSeconds":"130","title":"Demo"},
+        "playabilityStatus":{"status":"OK"},
+        "streamingData":{"adaptiveFormats":[
+            {"height":1080,"mimeType":"video/mp4; codecs=\"avc1.640028\"","url":"https://a.googlevideo.com/videoplayback?video"},
+            {"mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","url":"https://a.googlevideo.com/videoplayback?audio"}
+        ]}
+    });
+    assert!(matches!(
+        youtube::parse_player(&player, ID, None, None)
+            .unwrap()
+            .source,
+        Source::Direct { audio: Some(_), .. }
+    ));
+    assert!(youtube::parse_player(&player, "wrong", None, None).is_err());
+    assert!(youtube::parse_player(&player, ID, Some(720), None).is_err());
+    player["playabilityStatus"]["status"] = json!("LOGIN_REQUIRED");
+    assert!(youtube::parse_player(&player, ID, None, None).is_err());
+}
