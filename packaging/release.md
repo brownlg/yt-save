@@ -1,4 +1,4 @@
-**v0.3.4 fixes a download failure on watch pages that only listed segmented streams.**
+**v0.3.5 fixes a download failure on watch pages that only listed segmented streams.**
 The CLI can use a recorded HLS playlist to download matching video and audio
 segments. For clips, it fetches just the overlapping segments and trims them
 to the requested times. Direct MP4 transfers now check each byte range.

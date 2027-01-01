@@ -95,6 +95,12 @@ impl Tools {
             } else {
                 cmd.args(["-protocol_whitelist", "file"]);
             }
+            // The TS already carries access units and their presentation times.
+            // Re-parsing H.264 can move SEI bytes to the next frame, losing its
+            // timestamp and making AVPlayer skip the first group of pictures.
+            if playlist_start.is_some() && input == video && clip.is_none() {
+                cmd.args(["-fflags", "+noparse"]);
+            }
             let format = if playlist_start.is_some() {
                 if input == video { "mpegts" } else { "aac" }
             } else {
@@ -120,6 +126,10 @@ impl Tools {
                 ]);
         } else {
             cmd.args(["-c", "copy"]);
+            if playlist_start.is_some() {
+                // Without the parser FFmpeg identifies keyframes at mux time.
+                cmd.arg("-copyinkf");
+            }
         }
         // FFmpeg diagnostics can contain temporary signed URLs.
         let status = cmd
